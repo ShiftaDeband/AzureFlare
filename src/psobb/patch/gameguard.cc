@@ -82,8 +82,28 @@ namespace AzureFlare::Patches
             Utils::hook::return_value(reinterpret_cast<std::uint32_t>(offset), 1);
         });
 
+        auto init_np_game_mon_us = hook::pattern("56 8B F1 80 3E 00 75 ? 8B 46 10 50 68");
+        init_np_game_mon_us.for_each_result([](hook::pattern_match i)
+        {
+            auto offset = i.get<std::uint32_t>();
+            PRINT_DEBUG("GameGuard: Found pattern for US InitNPGameMon at 0x%p, patching", offset);
+
+            Utils::hook::return_value(reinterpret_cast<std::uint32_t>(offset), NPGAMEMON_SUCCESS);
+        });
+
+        auto pre_init_np_game_mon_a_us = hook::pattern("55 8B EC 83 EC 10 8B 45 08 53 33 DB 3B C3");
+        pre_init_np_game_mon_a_us.for_each_result([](hook::pattern_match i)
+        {
+            auto offset = i.get<std::uint32_t>();
+            PRINT_DEBUG("GameGuard: Found pattern for US PreInitNPGameMonA at 0x%p, patching", offset);
+
+            Utils::hook::return_value(reinterpret_cast<std::uint32_t>(offset), 1);
+        });
+
         init_np_game_mon.clear();
         pre_init_np_game_mon_a.clear();
+        init_np_game_mon_us.clear();
+        pre_init_np_game_mon_a_us.clear();
     }
 
     void GameGuard::PatchCreateProcess()
