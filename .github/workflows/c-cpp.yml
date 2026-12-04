@@ -1,0 +1,36 @@
+name: build
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MinGW
+        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-i686
+
+      - name: Install premake5
+        run: |
+          curl -sL -o premake.tar.gz \
+            https://github.com/premake/premake-core/releases/download/v5.0.0/premake-5.0.0-linux.tar.gz
+          tar xzf premake.tar.gz
+          chmod +x premake5
+          ./premake5 --version
+
+      - name: Run gmake
+        run: ./premake5 gmake
+
+      - name: Build
+        run: make config=release_x86 -j$(nproc)
+        working-directory: build
+
+      - name: Rename to wsock32.dll
+        run: cp build/bin/Release/libwsock32.dll build/bin/Release/wsock32.dll
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azureflare-wsock32
+          path: |
+            build/bin/Release/wsock32.dll
+            build/bin/Release/psobb.cfg
