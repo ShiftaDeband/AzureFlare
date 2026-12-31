@@ -8,6 +8,9 @@
 
 #define NPGAMEMON_SUCCESS 0x755
 
+constexpr auto INIT_NP_GAME_MON = 0x008ABE80;
+constexpr auto NULL_DEREF = 0x0084F51D;
+
 namespace AzureFlare::Patches
 {
     // Pointer to the original CreateProcessA
@@ -35,18 +38,11 @@ namespace AzureFlare::Patches
             Utils::hook::return_value(reinterpret_cast<std::uint32_t>(offset), 1);
         });
 
-        auto null_deref = hook::pattern("0F B7 11 85 D2 74 64");
-        null_deref.for_each_result([](hook::pattern_match i)
-        {
-            auto offset = i.get<std::uint32_t>();
-            PRINT_DEBUG("GameGuard: Found pattern for null deref at 0x%p, patching", offset);
-
-            Utils::hook::write(reinterpret_cast<std::uint32_t>(offset), { 0x31, 0xD2, 0x90 });
-        });
+        Utils::hook::return_value(INIT_NP_GAME_MON, NPGAMEMON_SUCCESS);
+        Utils::hook::write(NULL_DEREF, { 0x31, 0xD2, 0x90 });
 
         init_np_game_mon.clear();
         pre_init_np_game_mon_a.clear();
-        null_deref.clear();
     }
 
     void GameGuard::PatchCreateProcess()
