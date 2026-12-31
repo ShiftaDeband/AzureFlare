@@ -12,7 +12,7 @@ namespace AzureFlare::Patches
     {
         PRINT_DEBUG("Language: Attempting to patch Language");
 
-        auto get_language = hook::pattern("E8 03 19 D9 FF");
+        auto get_language = hook::pattern("E8 ? ? ? ? 83 F8 01 75 06 B8 ? ? ? ? C3 85 C0 75 03 33 C0 C3 B8 ? ? ? ? C3");
         get_language.for_each_result([](hook::pattern_match i)
         {
             auto offset = i.get<std::uint32_t>();

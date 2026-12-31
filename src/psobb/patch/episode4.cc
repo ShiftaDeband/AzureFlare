@@ -12,7 +12,7 @@ namespace AzureFlare::Patches
     {
         PRINT_DEBUG("Episode4: Attempting to patch Episode4");
 
-        auto episode4 = hook::pattern("B8 30 11 00 00");
+        auto episode4 = hook::pattern("B8 ? ? ? ? E8 ? ? ? ? 33 C0 89 04 24 89 44 24 04 89 44 24 08 89 44 24 0C 89 44 24 10 89 44 24 14 89 44 24 18 89 44 24 1C 89 44 24 20 89 44 24 24 89 44 24 28 89 44 24 2C 8D 04 24 50 68");
         episode4.for_each_result([](hook::pattern_match i)
         {
             auto offset = i.get<std::uint32_t>();

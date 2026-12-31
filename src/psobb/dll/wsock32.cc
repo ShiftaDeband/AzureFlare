@@ -7,7 +7,6 @@ using namespace AzureFlare;
 
 FARPROC __WSAFDIsSet;
 FARPROC closesocket;
-FARPROC connect;
 FARPROC gethostbyaddr;
 FARPROC getsockopt;
 FARPROC htons;
@@ -26,7 +25,6 @@ FARPROC WSAStartup;
 
 extern "C" NAKED void ___WSAFDIsSet() { jmp(__WSAFDIsSet); }
 extern "C" NAKED void _closesocket()  { jmp(closesocket); }
-extern "C" NAKED void _connect()  { jmp(connect); }
 extern "C" NAKED void _gethostbyaddr()  { jmp(gethostbyaddr); }
 extern "C" NAKED void _getsockopt()  { jmp(getsockopt); }
 extern "C" NAKED void _htons()  { jmp(htons); }
@@ -46,11 +44,33 @@ extern "C" NAKED void _WSAStartup()  { jmp(WSAStartup); }
 typedef struct hostent* (WINAPI* OriginalGetHostByName)(const char*);
 OriginalGetHostByName pOriginalGetHostByName = nullptr;
 
+typedef int (WINAPI* OriginalConnect)(int, const struct sockaddr*, int);
+OriginalConnect pOriginalConnect = nullptr;
+
+struct sockaddr_in_redirect
+{
+    short sin_family;
+    unsigned short sin_port;
+    std::uint32_t sin_addr;
+    char sin_zero[8];
+};
+
+constexpr auto AF_INET_REDIRECT = 2;
+
+constexpr std::uint32_t KNOWN_SERVER_IPS[] = {
+    0x72C8AC3D, // 61.172.200.114
+    0x73C8AC3D, // 61.172.200.115
+    0xE02919DA, // 218.25.41.224
+    0x23EF973D, // 61.151.239.35
+    0xB1F888DB, // 219.136.248.177
+    0xE46742DA, // 218.66.103.228
+    0x06AB59DA, // 218.89.171.6
+};
+
 void HookLibraryFunctions()
 {
     __WSAFDIsSet = GetProcAddress(hDll, "__WSAFDIsSet");
     closesocket = GetProcAddress(hDll, "closesocket");
-    connect = GetProcAddress(hDll, "connect");
     gethostbyaddr = GetProcAddress(hDll, "gethostbyaddr");
     getsockopt = GetProcAddress(hDll, "getsockopt");
     htons = GetProcAddress(hDll, "htons");
@@ -69,6 +89,69 @@ void HookLibraryFunctions()
 
     // Load the gethostbyname function separately
 	pOriginalGetHostByName = reinterpret_cast<OriginalGetHostByName>(GetProcAddress(hDll, "gethostbyname"));
+    pOriginalConnect = reinterpret_cast<OriginalConnect>(GetProcAddress(hDll, "connect"));
+}
+
+extern "C" int __stdcall _connect(int socket, const struct sockaddr* name, int namelen)
+{
+    if (!Settings::EnableServerRedirection)
+    {
+        return pOriginalConnect(socket, name, namelen);
+    }
+
+    if (!name || namelen < static_cast<int>(sizeof(sockaddr_in_redirect)))
+    {
+        return pOriginalConnect(socket, name, namelen);
+    }
+
+    const auto* address = reinterpret_cast<const sockaddr_in_redirect*>(name);
+    if (address->sin_family != AF_INET_REDIRECT)
+    {
+        return pOriginalConnect(socket, name, namelen);
+    }
+
+    bool known = false;
+    for (const auto server_ip : KNOWN_SERVER_IPS)
+    {
+        if (address->sin_addr == server_ip)
+        {
+            known = true;
+            break;
+        }
+    }
+
+    if (!known)
+    {
+        return pOriginalConnect(socket, name, namelen);
+    }
+
+    static std::uint32_t redirect_ip = 0;
+    if (redirect_ip == 0)
+    {
+        using InetAddr = std::uint32_t(WINAPI*)(const char*);
+        const auto pInetAddr = reinterpret_cast<InetAddr>(inet_addr);
+        redirect_ip = pInetAddr(Settings::GameUrls.CNServerUrls.GameServerUrl.c_str());
+        if (redirect_ip == 0 || redirect_ip == 0xFFFFFFFF)
+        {
+            redirect_ip = pInetAddr(Settings::GameUrls.CNServerUrls.PatchServerUrl.c_str());
+        }
+    }
+
+    if (redirect_ip == 0 || redirect_ip == 0xFFFFFFFF)
+    {
+        PRINT_DEBUG_N("Connect redirect: no valid server IP, passing through");
+        return pOriginalConnect(socket, name, namelen);
+    }
+
+    sockaddr_in_redirect redirect_address = *address;
+    redirect_address.sin_addr = redirect_ip;
+
+    PRINT_DEBUG_N("Connect redirect: %d.%d.%d.%d -> %d.%d.%d.%d (port %d)",
+        (address->sin_addr >> 0) & 0xFF, (address->sin_addr >> 8) & 0xFF, (address->sin_addr >> 16) & 0xFF, (address->sin_addr >> 24) & 0xFF,
+        (redirect_ip >> 0) & 0xFF, (redirect_ip >> 8) & 0xFF, (redirect_ip >> 16) & 0xFF, (redirect_ip >> 24) & 0xFF,
+        (address->sin_port >> 8) | (address->sin_port << 8));
+
+    return pOriginalConnect(socket, reinterpret_cast<const struct sockaddr*>(&redirect_address), namelen);
 }
 
 #define REPLACE_SERVER_URL(outBuffer, passedValue, origAddr, newAddr, comment) \

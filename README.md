@@ -1,16 +1,19 @@
-# <center>AzureFlare</center>
-AzureFlare is a drop in DLL mod for the official Japanese PSOBB client to allow opening the game without the need of modifying the PsoBB.exe executable.
+> [!NOTE]
+> This is a fork of the incredible work from [Repflez](https://github.com/Repflez/AzureFlare). This code has only been modified to allow for the official Chinese 1.19.1 version of PSOBB to work.
+
+# <center>AzureFlare CN</center>
+AzureFlare is a drop in DLL mod for the official Chinese PSOBB client to allow opening the game without the need of modifying the PsoBB.exe executable.
 
 ## What it can do?
 At the time of writing this README:
 * Server redirection for US, JP, Ep4 and CN modes respectively
 * GameGuard bypass (Both packed and unpacked EXE)
 * Allow changing the language of the game so it can load the US localization
-* Allow writing in game chat without the need of installing a Japanese IME
+* Allow writing in game chat without the need of installing a Chinese IME
 * Enabling or disabling Episode 4 mode
 
 ## What it won't do?
-Anything that isn't making the game work on systems and features to make it work on non Japanese systems.
+Anything that isn't making the game work on systems and features to make it work on non Chinese systems.
 
 ## To do
 * You tell me! Please [open an issue](https://github.com/Repflez/AzureFlare/issues/new) for your requests.
