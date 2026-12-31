@@ -1,0 +1,62 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install MinGW and zip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-i686 binutils-mingw-w64-i686 make zip
+
+      - name: Install premake5
+        run: |
+          curl -fsSL -o premake.tar.gz \
+            https://github.com/premake/premake-core/releases/download/v5.0.0/premake-5.0.0-linux.tar.gz
+          tar xzf premake.tar.gz
+          chmod +x premake5
+          ./premake5 --version
+
+      - name: Generate makefiles
+        run: ./premake5 gmake
+
+      - name: Build release
+        run: make config=release_x86 -j"$(nproc)"
+        working-directory: build
+
+      - name: Package release zip
+        run: |
+          mkdir -p dist
+          cd build/bin/Release
+          cp libwsock32.dll wsock32.dll
+          zip -j "$GITHUB_WORKSPACE/dist/azureflare-cn-wsock32.zip" wsock32.dll psobb.cfg
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: azureflare-cn-wsock32
+          path: dist/azureflare-cn-wsock32.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: azureflare-cn-wsock32
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          name: AzureFlare CN ${{ github.ref_name }}
+          body: |
+            Unzip, place `wsock32.dll` and `psobb.cfg` in the same directory as `PsoBB.exe`, adjust settings in `psobb.cfg`, and launch the game.
+          files: azureflare-cn-wsock32.zip
